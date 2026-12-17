@@ -1,17 +1,27 @@
 # adaptHunt
 
-![Unreal Engine](https://img.shields.io/badge/Unreal%20Engine-5.5-0E1128?logo=unrealengine&logoColor=white)
-![Language](https://img.shields.io/badge/language-C%2B%2B-00599C?logo=cplusplus&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Windows-0078D4?logo=windows&logoColor=white)
-![Status](https://img.shields.io/badge/status-prototype-orange)
+A three-round combat prototype built in C++ with Unreal Engine 5.5 for Windows. The opponent learns habits during a fight and tells you between rounds what it noticed. Can you use that information to change the outcome?
 
-**adaptHunt** is a third-person Unreal Engine combat prototype about fighting an enemy that learns from the player's habits between rounds.
+[Build and play](#getting-started) · [Controls](#controls) · [Run the tests](#running-the-tests) · [Architecture](#architecture)
 
-The enemy records committed player actions, builds an interpretable context-aware frequency model, and uses that prediction as one input to a deterministic utility scorer. The result is an adaptive opponent whose decisions can be inspected, tested, and replaced without coupling the learning system to character input or combat execution.
+## Try a pattern
 
-> This repository is an experimental greybox vertical slice. It is intended to demonstrate adaptive combat architecture rather than finished art, content, or production balance.
+1. **Repeat a move.** Dodge backward several times under similar conditions in round one.
+2. **Read the intermission.** With enough consistent evidence, the opponent may start chasing or applying ranged pressure. Sparse or contradictory evidence leaves its baseline tactics in place.
+3. **Change the habit.** Vary the direction or timing of your dodges and watch what the next intermission reports. Distance, line of sight, stamina and cooldowns still limit the enemy’s options.
 
-## Table of Contents
+## Inside the opponent
+
+| Question | Implementation |
+| --- | --- |
+| What might the player do next? | The [conditional predictor](Source/adaptHunt/Private/AI/ConditionalActionPredictor.cpp) counts committed actions in similar situations. It falls back to broader patterns when it has little data. |
+| Which response is possible? | The [action scorer](Source/adaptHunt/Private/AI/EnemyActionScorer.cpp) weighs candidate moves. The [decision policy](Source/adaptHunt/Private/AI/EnemyDecisionPolicy.cpp) selects among viable options. |
+| What should the player learn? | The [intermission reveal](Source/adaptHunt/Private/Game/AdaptationReveal.cpp) connects the observed habit to the proposed adjustment. |
+
+The project uses simple shapes and procedural animation to keep the focus on combat behavior. The [automation tests](Source/adaptHunt/Private/Tests) cover the predictor, decision policy, combat state, persistence and the explanation shown to the player.
+
+<details>
+<summary>Full guide</summary>
 
 - [Gameplay](#gameplay)
 - [How Adaptation Works](#how-adaptation-works)
@@ -29,13 +39,15 @@ The enemy records committed player actions, builds an interpretable context-awar
 - [Contributing](#contributing)
 - [License](#license)
 
+</details>
+
 ## Gameplay
 
 adaptHunt runs a three-round match between the player and one adaptive enemy.
 
 1. **Round 1 - live learning:** a short locked countdown introduces the match. Bounded patterns saved from earlier runs seed the enemy immediately; on a fresh profile, the predictor begins retraining after three committed actions during this round.
 2. **Intermission - reveal:** the collected dataset is analyzed and the HUD shows one evidence-backed observation plus the enemy's intended tactical adjustment. If the evidence gate is not met, the HUD says that baseline tactics are being retained instead of inventing a habit.
-3. **Round 2 - adapting:** the enemy tests a bounded learned counter. Its normal range, line-of-sight, stamina, cooldown, action-phase, seeded gate, cooldown, and per-round counter-budget rules still apply.
+3. **Round 2 - adapting:** the enemy tests a bounded learned counter. Its normal range, line-of-sight, stamina, cooldown, action-phase, seeded gate, and per-round counter-budget rules still apply.
 4. **Round 3 - adapted:** the HUD explicitly asks the player to counter-adapt by changing the habit the enemy learned. Strong new evidence may replace the prior profile; sparse or conflicting evidence leaves baseline behavior in place.
 5. **Match complete and restart:** the final screen shows the three-round score and winner. Pressing the restart action clears match-scoped counter outcomes, projectiles, action/round timers, buffered input, feedback, and procedural presentation state. The bounded prior-run player-pattern history remains available for the next Round 1.
 
